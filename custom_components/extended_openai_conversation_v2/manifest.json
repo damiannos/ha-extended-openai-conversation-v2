@@ -1,0 +1,14 @@
+{
+  "domain": "extended_openai_conversation_v2",
+  "name": "Extended OpenAI Conversation v2",
+  "version": "0.1.0",
+  "after_dependencies": ["assist_pipeline", "intent"],
+  "documentation": "https://github.com/damiannos/ha-extended-openai-conversation-v2",
+  "issue_tracker": "https://github.com/damiannos/ha-extended-openai-conversation-v2/issues",
+  "codeowners": ["@damiannos"],
+  "config_flow": true,
+  "dependencies": ["conversation"],
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "requirements": ["openai==2.8.0"]
+}
