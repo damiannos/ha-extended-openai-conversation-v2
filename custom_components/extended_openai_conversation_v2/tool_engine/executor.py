@@ -81,6 +81,10 @@ class ExtendedToolExecutor:
 
         This is the main entry point used by the conversation entity when
         handling function/tool calls from the LLM.
+
+        All HomeAssistantError exceptions are caught and converted into a
+        structured error payload so that a single bad tool invocation does
+        not break the whole Assist pipeline.
         """
 
         if self._debug and LOGGER.isEnabledFor(10):  # DEBUG
@@ -92,21 +96,46 @@ class ExtendedToolExecutor:
                 self._eid,
             )
 
-        handler = self._handlers.get(name)
-        if handler is not None:
-            return await handler(arguments)
+        try:
+            handler = self._handlers.get(name)
+            if handler is not None:
+                return await handler(arguments)
 
-        yaml_func = self._yaml_functions.get(name)
-        if yaml_func is not None:
-            return await self._execute_yaml_function(yaml_func, arguments)
+            yaml_func = self._yaml_functions.get(name)
+            if yaml_func is not None:
+                return await self._execute_yaml_function(yaml_func, arguments)
 
-        LOGGER.warning(
-            "Unknown Extended tool requested by model: %s [entity=%s eid=%s]",
-            name,
-            self._entity_id,
-            self._eid,
-        )
-        return {"error": f"Unknown Extended tool: {name}"}
+            LOGGER.warning(
+                "Unknown Extended tool requested by model: %s [entity=%s eid=%s]",
+                name,
+                self._entity_id,
+                self._eid,
+            )
+            return {"error": f"Unknown Extended tool: {name}"}
+
+        except HomeAssistantError as err:
+            # Known, expected Home Assistant level errors (e.g. service schema
+            # validation failures) are converted into a structured error
+            # object so the conversation can continue gracefully.
+            LOGGER.warning(
+                "Extended tool %s failed: %s [entity=%s eid=%s]",
+                name,
+                err,
+                self._entity_id,
+                self._eid,
+            )
+            return {"error": str(err)}
+        except Exception as err:  # noqa: BLE001
+            # Any unexpected error is logged with full traceback but still
+            # returned as a tool error result instead of bubbling up to the
+            # Assist pipeline.
+            LOGGER.exception(
+                "Unexpected error executing Extended tool %s [entity=%s eid=%s]",
+                name,
+                self._entity_id,
+                self._eid,
+            )
+            return {"error": f"Unexpected error executing tool {name}: {err}"}
 
     # Individual handlers -------------------------------------------------
 
